@@ -195,8 +195,17 @@ export function registerToolboxTools(ctx: Context): void {
       if (args.action === 'mcp') {
         let names: string[] = []
         try {
-          const schemas = (ctx.tools as unknown as { schemas?: () => Array<{ name?: unknown }> }).schemas
-          names = typeof schemas === 'function' ? schemas().map((schema) => String(schema.name ?? '')).filter((name) => name.startsWith('mcp__')) : []
+          // 0.3 hosts expose getAll(); older hosts exposed schemas().
+          const tools = ctx.tools as unknown as {
+            getAll?: (scope?: unknown) => Array<{ name?: unknown }>
+            schemas?: () => Array<{ name?: unknown }>
+          }
+          const enumerate = typeof tools.getAll === 'function'
+            ? () => tools.getAll!()
+            : typeof tools.schemas === 'function'
+              ? () => tools.schemas!()
+              : null
+          names = enumerate === null ? [] : enumerate().map((entry) => String(entry.name ?? '')).filter((name) => name.startsWith('mcp__'))
         } catch { /* host without public schema enumeration */ }
         return names.length > 0
           ? ['MCP tools (read-only discovery; no external server is started):', ...names.sort().map((name) => '- ' + name)].join('\n')

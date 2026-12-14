@@ -102,6 +102,11 @@ const HOST_STANDARD_TAILS: string[][] = [
 // asarUnpack only lifts native modules out), so none of the node_modules probes
 // can see it. productName is 'DeepSeek Harness'. Mirrors gen-preset.mjs.
 const DESKTOP_ASAR_ENTRIES = [
+  // DSH NEXT: the product archive is itself the dsh tree root
+  // (resources/app.asar/node_modules/@deepseek-ai/…), with no `dsh/` wrapper.
+  'node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml',
+  'node_modules/@deepseek-ai/dsh-agent-presets/presets/standard/agent.cordis.yml',
+  // DeepSeek Harness desktop: the tree sits under app.asar/dsh/…
   'dsh/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml',
   'dsh/node_modules/@deepseek-ai/dsh-agent-presets/presets/standard/agent.cordis.yml',
 ]
@@ -395,6 +400,12 @@ function autoHealPreset(): { healed: boolean; verdict: string } {
     const res = spawnSync(process.execPath, [gen, '--out', target], {
       encoding: 'utf8',
       timeout: 60_000,
+      // A packaged desktop host is Electron: without this the child would
+      // relaunch the GUI instead of running the generator as Node.
+      env: {
+        ...process.env,
+        ...(process.versions.electron === undefined ? {} : { ELECTRON_RUN_AS_NODE: '1' }),
+      },
     })
     if (res.status !== 0) {
       const why = String(res.stderr || res.error?.message || '').trim().split('\n').slice(-1)[0] ?? ''

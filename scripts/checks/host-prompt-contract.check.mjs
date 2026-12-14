@@ -4,29 +4,32 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
-import { hostSessionEntry, distDir, distReady } from './artifacts.mjs'
+import { hostSessionEntry, hostNodeModulesRoot, hostPackageEntry, distDir, distReady } from './artifacts.mjs'
 import { createReporter, skip } from './reporter.mjs'
 
 const entry = hostSessionEntry()
 if (!entry || !distReady()) skip('host-prompt-contract', 'need built plugin and installed dsh')
-const hostRequire = createRequire(entry)
+const root = hostNodeModulesRoot(entry)
+if (!root) skip('host-prompt-contract', `cannot derive the host node_modules root from ${entry}`)
+const hostEntry = (spec, subpath) => hostPackageEntry(root, spec, subpath)
 let SystemPrompt, ToolsService, Context
 try {
-  ;({ SystemPrompt } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-system-prompt'))))
-  ;({ ToolsService } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-tools'))))
-  ;({ Context } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/cordis'))))
+  ;({ SystemPrompt } = await import(pathToFileURL(hostEntry('@deepseek-ai/dsh-system-prompt')).href))
+  ;({ ToolsService } = await import(pathToFileURL(hostEntry('@deepseek-ai/dsh-tools')).href))
+  ;({ Context } = await import(pathToFileURL(hostEntry('@deepseek-ai/cordis')).href))
 } catch (error) { skip('host-prompt-contract', `host services unavailable: ${error.message}`) }
 if (typeof SystemPrompt.prototype.systemUpdates !== 'function' || typeof ToolsService.prototype.resolve !== 'function') {
-  skip('host-prompt-contract', 'installed host predates section admission / tool resolution; legacy paths covered separately')
+  // dsh >= 0.2.3-alpha.3 removed tools.resolve(); that catalog contract is
+  // covered by host-tools-catalog.check.mjs instead.
+  skip('host-prompt-contract', 'installed host has no legacy tools.resolve(); the getAll catalog contract runs in host-tools-catalog')
 }
 const home = mkdtempSync(join(tmpdir(), 'helmd-host-contract-'))
 process.env.DSH_HOME = home
 process.env.HELMD_TOOLS_DIR = join(home, 'ledger')
 const built = name => import(pathToFileURL(join(distDir, name + '.js')))
 const { Session } = await import(pathToFileURL(entry))
-const { createMessage } = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-llm')))
+const { createMessage } = await import(pathToFileURL(hostEntry('@deepseek-ai/dsh-llm')).href)
 const cases = await built('case')
 const { registerCaseContext } = await built('case-context')
 const { registerReferencePreview } = await built('reference-preview')

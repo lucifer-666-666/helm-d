@@ -161,11 +161,20 @@ export function registerHelmdApi(ctx: Context, getHealth?: () => unknown): void 
   get(`${ROUTE_BASE}/update`, () => checkForUpdate())
 
   // Dynamic tool list from the live ctx.tools registry.
-  // schemas() is ToolRuntime's public enumeration of the global view; the
-  // layer fields behind it are private and hold the host's shadowing rules.
+  // 0.3 hosts enumerate through getAll() (schemas() was removed with the
+  // executor API); older hosts still answer schemas() over the same layers.
   get(`${ROUTE_BASE}/tools`, () => {
-    const tools = (ctx as any).tools as { schemas(): Array<{ name: string }> }
-    return tools.schemas().map((schema) => schema.name).sort()
+    const tools = (ctx as any).tools as {
+      getAll?: (scope?: unknown) => Array<{ name?: string }>
+      schemas?: () => Array<{ name?: string }>
+    }
+    if (typeof tools?.getAll === 'function') {
+      return tools.getAll().map((entry) => String(entry?.name ?? '')).filter(Boolean).sort()
+    }
+    if (typeof tools?.schemas === 'function') {
+      return tools.schemas().map((entry) => String(entry?.name ?? '')).filter(Boolean).sort()
+    }
+    return []
   })
 
   // External-tool catalog: bundled entries only (GitHub-verified), plus the

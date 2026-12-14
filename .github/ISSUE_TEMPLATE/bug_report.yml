@@ -26,7 +26,7 @@ body:
     attributes:
       label: dsh 版本
       description: dsh --version 的输出
-      placeholder: 0.2.1-rc.2
+      placeholder: 0.3.0-rc.1
     validations:
       required: true
 

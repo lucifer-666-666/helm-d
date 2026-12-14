@@ -1,14 +1,18 @@
 // Artifacts under test for the host-seam checks: the installed host `dsh-session`
 // package plus helm-d's built output. One responsibility: locate and load them, or
 // report their absence so a check can skip instead of guessing.
-import { existsSync, realpathSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export const repoRoot = join(import.meta.dirname, '..', '..')
 export const distDir = join(repoRoot, 'packages', 'helmd', 'dist')
 
-const SESSION_TAIL = ['@deepseek-ai', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-session', 'lib', 'index.js']
+/** Host `dsh-session` entry tails: npm installs nest it under dsh, desktop hoists it. */
+const SESSION_TAILS = [
+  ['@deepseek-ai', 'dsh', 'node_modules', '@deepseek-ai', 'dsh-session', 'lib', 'index.js'],
+  ['@deepseek-ai', 'dsh-session', 'lib', 'index.js'],
+]
 
 /**
  * Candidate `<prefix>/node_modules` roots that may hold a global `@deepseek-ai/dsh`.
@@ -27,6 +31,16 @@ function candidateNodeModules() {
     '/usr/local/lib/node_modules',
     '/usr/lib/node_modules',
   ]
+
+  // A packaged desktop host (Electron, or ELECTRON_RUN_AS_NODE) carries the
+  // whole dsh tree inside resources/app.asar/node_modules — asar-aware fs reads
+  // it when this process runs on that runtime.
+  const resourcesPath = process.resourcesPath
+  if (typeof resourcesPath === 'string' && resourcesPath !== '') {
+    roots.push(join(resourcesPath, 'app.asar', 'node_modules'))
+  }
+  const exeDir = dirname(process.execPath ?? '')
+  if (exeDir !== '' && exeDir !== '.') roots.push(join(exeDir, 'resources', 'app.asar', 'node_modules'))
 
   // A PATH entry IS the install prefix: the official Windows bundle ships
   // `D:\NodeJS\dsh` beside `D:\NodeJS\node_modules`, so probing `dirname`
@@ -49,12 +63,14 @@ export function hostSessionEntry() {
     const key = root.toLowerCase()
     if (seen.has(key)) continue
     seen.add(key)
-    const entry = join(root, ...SESSION_TAIL)
-    if (existsSync(entry)) {
-      // pnpm-style trees expose the package through a symlink; resolve it so the
-      // entry names a real file even when its directory does not. hostStandardEntry()
-      // walks ancestors rather than counting levels, so this is convenience only.
-      try { return realpathSync(entry) } catch { return entry }
+    for (const tail of SESSION_TAILS) {
+      const entry = join(root, ...tail)
+      if (existsSync(entry)) {
+        // pnpm-style trees expose the package through a symlink; resolve it so the
+        // entry names a real file even when its directory does not. hostStandardEntry()
+        // walks ancestors rather than counting levels, so this is convenience only.
+        try { return realpathSync(entry) } catch { return entry }
+      }
     }
   }
   return null
@@ -103,6 +119,35 @@ export function hostStandardEntry() {
     }
   }
   return null
+}
+
+/** The `node_modules` root that owns a host entry file. */
+export function hostNodeModulesRoot(entry) {
+  let dir = dirname(entry)
+  for (;;) {
+    if (basename(dir) === 'node_modules') return dir
+    const parent = dirname(dir)
+    if (parent === dir) return null
+    dir = parent
+  }
+}
+
+/**
+ * Resolve one host package's entry file through its manifest, without
+ * `createRequire().resolve()`: on an asar-backed desktop host that call aborts
+ * the Electron-as-Node process instead of returning a path.
+ * @param root - the host `node_modules` root.
+ * @param spec - package name, e.g. `@deepseek-ai/dsh-tools`.
+ * @param subpath - optional export subpath, e.g. `pipeline`.
+ */
+export function hostPackageEntry(root, spec, subpath) {
+  const pkgDir = join(root, ...spec.split('/'))
+  const manifest = JSON.parse(readFileSync(join(pkgDir, 'package.json'), 'utf8'))
+  if (subpath === undefined) return join(pkgDir, manifest.main ?? 'index.js')
+  const exported = manifest.exports?.[`./${subpath}`]
+  const rel = typeof exported === 'string' ? exported : exported?.default
+  if (typeof rel !== 'string') throw new Error(`${spec} exports no ./${subpath}`)
+  return join(pkgDir, rel)
 }
 
 /** helm-d's built composition root, or null when the build is missing. */

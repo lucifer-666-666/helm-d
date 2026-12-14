@@ -10,7 +10,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { distDir, hostStandardEntry, loadArtifacts } from './artifacts.mjs'
+import { distDir, loadArtifacts } from './artifacts.mjs'
 import { createReporter, skip } from './reporter.mjs'
 
 const seam = await loadArtifacts()
@@ -117,40 +117,33 @@ await report.check('the patch ships no plaintext persona (sealed at build)', () 
   assert.match(good.detail, /persona via sealed profiles/)
 })
 
-// The artifact this package actually ships, judged against the host actually
-// installed. Reported, not failed, while the installed host predates 0.1.7: the
-// generator only speaks the new shape, so there is nothing to assert yet.
-// The evaluation runs on a THROWAWAY COPY: with the default heal policy an
-// installed host that differs from the shipped fingerprint would otherwise
-// rewrite the tracked artifact (and leave a .bak) just for running the suite —
-// the committed snapshot deliberately targets the newest in-interval host, not
-// whatever host happens to be installed here.
-const realHost = (() => {
-  // hostStandardEntry() honours DSH_HOST_STANDARD_YML, which this check points at
-  // the fixture, so probe the installed host with the override lifted.
-  const override = process.env.DSH_HOST_STANDARD_YML
-  if (saved.DSH_HOST_STANDARD_YML === undefined) delete process.env.DSH_HOST_STANDARD_YML
-  else process.env.DSH_HOST_STANDARD_YML = saved.DSH_HOST_STANDARD_YML
-  try {
-    return hostStandardEntry()
-  } finally {
-    process.env.DSH_HOST_STANDARD_YML = override
-  }
-})()
-const realIs017 = realHost !== null && readFileSync(realHost, 'utf8').includes('plugins:')
-if (!realIs017) {
-  console.log(`  – not run: the shipped-patch case needs a 0.1.7 host standard (found ${String(realHost)}); upgrade dsh to >= 0.1.7-alpha.1`)
-} else {
-  await report.check('the shipped patch reads OK against the installed host', () => {
-    process.env.DSH_HOST_STANDARD_YML = realHost
-    const shipped = join(pkgDir, 'preset.generated.patch.yml')
+// The artifact this package actually ships is judged against the manifest host
+// generation its fingerprint names — the committed snapshot targets the newest
+// supported host, not whatever host happens to be installed on this machine (an
+// older installed host is exactly the case the boot-time self-heal exists for).
+// The evaluation runs on a THROWAWAY COPY so the default heal policy cannot
+// rewrite the tracked artifact (or leave a .bak) just for running the suite.
+const manifest = JSON.parse(readFileSync(join(here, 'fixtures', 'dsh-host-manifest.json'), 'utf8'))
+const shipped = join(pkgDir, 'preset.generated.patch.yml')
+const shippedText = readFileSync(shipped, 'utf8')
+const shippedFingerprint = /^# gen-preset: host=([0-9a-f]{64})\n/.exec(shippedText)?.[1]
+const targetHost = manifest.hosts.find((host) => host.standard.sha256 === shippedFingerprint)
+
+await report.check('the shipped patch names a supported host generation', () => {
+  assert.ok(shippedFingerprint, 'the shipped preset carries no gen-preset fingerprint')
+  assert.ok(targetHost, `the shipped fingerprint ${String(shippedFingerprint)} matches no manifest host`)
+})
+
+if (targetHost !== undefined) {
+  await report.check(`the shipped patch reads OK against its own host generation (${targetHost.version})`, () => {
+    process.env.DSH_HOST_STANDARD_YML = join(here, 'fixtures', targetHost.standard.fixture)
     const probe = join(home, 'shipped-probe.patch.yml')
-    writeFileSync(probe, readFileSync(shipped, 'utf8'), 'utf8')
+    writeFileSync(probe, shippedText, 'utf8')
     process.env.HELMD_PRESET_PATCH = probe
     const base = evaluate()
     assert.equal(base.status, 'OK', `expected OK, got ${base.status}: ${base.detail}`)
     assert.match(base.detail, /artifact check OK \(\d+ rows \(host standard \+ helmd[^)]*\)\)/)
-    // The repair (if any) must land on the probe copy, never on the tracked file.
+    // A repair must land on the probe copy, never on the tracked file.
     const bak = `${probe}.bak`
     const untouched = existsSync(bak) ? readFileSync(bak, 'utf8') : readFileSync(probe, 'utf8')
     assert.equal(readFileSync(shipped, 'utf8'), untouched,

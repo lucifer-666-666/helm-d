@@ -104,6 +104,10 @@ const TAILS = [
 // asarUnpack only lifts native modules out), so none of the node_modules probes
 // below can see it. productName is 'DeepSeek Harness'.
 const DESKTOP_ASAR_ENTRIES = [
+  // DSH NEXT: the product archive is itself the dsh tree root.
+  'node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml',
+  'node_modules/@deepseek-ai/dsh-agent-presets/presets/standard/agent.cordis.yml',
+  // DeepSeek Harness desktop: the tree sits under app.asar/dsh/…
   'dsh/node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml',
   'dsh/node_modules/@deepseek-ai/dsh-agent-presets/presets/standard/agent.cordis.yml',
 ]

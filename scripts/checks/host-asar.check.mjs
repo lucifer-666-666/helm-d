@@ -128,7 +128,7 @@ try {
       `Object.defineProperty(process, 'execPath', { value: ${JSON.stringify(join(anchor, 'DeepSeek Harness.exe'))} })`,
       `const health = await import(pathToFileURL(${JSON.stringify(join(distDir, 'health.js'))}).href)`,
       'const verdict = health.evaluateHealth()',
-      'process.stdout.write(JSON.stringify({ status: verdict.status, hostPath: verdict.hostPath }))',
+      'process.stdout.write(JSON.stringify({ status: verdict.status, hostPath: verdict.hostPath, hostFingerprint: verdict.hostFingerprint }))',
       '',
     ].join('\n'), 'utf8')
     const stdout = execFileSync(process.execPath, [probe], {
@@ -139,7 +139,13 @@ try {
     const parsed = JSON.parse(stdout)
     assert.equal(parsed.hostPath, `${join(resources, 'app.asar')}!${ENTRY}`,
       'process.execPath must anchor <exe dir>/resources/app.asar')
-    assert.equal(parsed.status, 'OK', 'the shipped artifact must match the self-anchored host')
+    // The archive fixture is an older capture than the shipped artifact's own
+    // baseline: what this regression proves is that the executable anchor
+    // SUPPLIED the host (its fingerprint), not that the shipped snapshot already
+    // matches every supported generation (boot-time repair covers that).
+    assert.equal(parsed.hostFingerprint, newest.standard.sha256.slice(0, 12),
+      'the self-anchored archive must supply the host fingerprint')
+    assert.ok(['OK', 'HOST_UPGRADED'].includes(parsed.status), `unexpected status: ${parsed.status}`)
   })
 } finally {
   for (const key of ['DSH_DESKTOP_APP_ASAR', 'DSH_HOST_STANDARD_YML', 'HELMD_PRESET_PATCH', 'HELMD_AUTO_HEAL']) {

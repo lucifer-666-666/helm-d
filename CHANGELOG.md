@@ -11,6 +11,26 @@
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-14（适配 DSH 0.3.0-rc.1）
+
+### 适配 DSH 0.3.0-rc.1
+
+- **兼容声明**：`@deepseek-ai/dsh-settings` / `dsh-tools` peer 追加 `>=0.3.0-alpha.1 <0.4.0-0`，并把 0.2.3 段放宽到 `<0.3.0-0`；`pnpm-workspace.yaml` overrides 与 lockfile 升到 `0.3.0-rc.1`（cordis 4.2.0 / schemastery 3.20.0），编译期 cohort 与目标宿主同代。
+- **首轮工具筛选迁移**：0.2.3-alpha.3 起宿主移除 `tools.resolve()`，`bootstrap.ts` 改为按 Cordis 原始服务共享包装 `tools.getAll(scope)`（`ToolStep.capture` 与声明投影的同一读取点），保留 `resolve()` 旧路径；promotion、子代理满目录、多挂载卸载语义不变。
+- **工具列表与 MCP 枚举**：工作台 `/api/helmd/tools` 与 `toolbox(action=mcp)` 优先 `tools.getAll()`，旧宿主回退 `schemas()`。
+- **桌面宿主定位**：`gen-preset.mjs`（仓库与包内镜像）与 `health.ts` 新增 DSH NEXT 归档根布局 `resources/app.asar!node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml`，保留 `dsh/node_modules/…` 旧布局；自愈子进程在 Electron 宿主注入 `ELECTRON_RUN_AS_NODE=1`，避免重新拉起 GUI。
+- **宿主夹具与区间**：manifest 新增 `0.3.0-rc.1` 条目（standard `c218f397bd59…`、token 契约 `91ad5d90a12a…`，均取自本机 DSH NEXT 归档并校验 hash），区间改为 `… || >=0.2.3-alpha.1 <0.4.0-0`。
+- **检查集 43 → 46**：新增 `host-tools-catalog`（真实 `ToolsService`/`NativeToolRegistry`/`ToolStep` 上验证 `getAll` 筛选、promotion、子代理与卸载恢复）；`host-prompt-contract` 仅对带 `resolve()` 的宿主生效并指名替代项；`preset-heal` 改为按发布产物指纹对应的 manifest 世代判定，不再依赖本机安装宿主；`host-asar` 的自锚定断言校验“归档供给了指纹”而非“快照等于该旧归档”；`profile-switch` / `session-log` 适配 0.3 的 persona volatile refs 与 `dsh-session-store` 中的 Session 类；检查 reporter 改为同步写，避免重定向时 SKIP 输出丢失。
+- **清理**：删除 0.7.0 已移除功能残留的 `src/team*.ts`、`src/approval.ts`、`src/tools/team.ts`（无引用、不随包发布，但让 `--noEmit` 基线为红）。
+
+### 验证与边界
+
+- `pnpm build` / `pnpm typecheck` 通过（cohort 0.3.0-rc.1）；`node scripts/checks/run-all.mjs` 在已发布 0.3.0-rc.1 宿主包上为 **46 PASS**（`host-prompt-contract`、`team*` 按代际/构建形态 SKIP，`ui-tokens` 的装机前端层因无全局宿主而 SKIP，fixture 层覆盖 8 份契约）。
+- 真实桌面归档：`DSH_DESKTOP_APP_ASAR=F:\Programs\DSH NEXT\resources\app.asar` 下 `gen-preset --check` OK、`evaluateHealth()` → `status: OK`，`hostFingerprint` / `presetFingerprint` 均为 `c218f397bd59`。
+- 发布件：`scripts/repack.ps1` 产出 `adwmc-helm-d-0.8.0.tgz`（约 4.4 MB，`helm-d.tgz` / `helmd.tgz` 别名），`verify-pack --require-sealed` 与 `--tarball` 均 PASS（12 文件、109 个封印 payload 文件、无明文 persona/references/scripts）；封印 stub 从安装副本加载 `evaluateHealth()` = OK，指纹 `c218f397bd59`。
+- 桌面部署：profile 以版本化 Release 资产（`file:`/`https:` 二选一）登记为真实依赖后，`helmd-health` 与 `preset-helmd` 两行均 active，`dsh.client` 的 `helm-d:workbench` 出现在会话头部 actions 槽位。
+- 未验证：真实 GUI 冷启动与模型请求、Electron 自愈子进程的实际执行（只核对了代码路径）、非 Windows 平台。
+
 ## [0.7.1] — 2026-11-29（fix：宿主提示词契约与会话状态修复）
 
 ### 修复

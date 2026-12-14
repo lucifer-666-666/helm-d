@@ -2,71 +2,72 @@ packages:
   - packages/*
 
 minimumReleaseAgeExclude:
-  - '@deepseek-ai/cordis-plugin-group@1.0.5'
-  - '@deepseek-ai/cordis-plugin-include@1.0.10'
-  - '@deepseek-ai/cordis-plugin-loader@1.0.5'
-  - '@deepseek-ai/cordis@4.0.4'
+  - '@deepseek-ai/cordis-plugin-group@1.2.0'
+  - '@deepseek-ai/cordis-plugin-include@1.2.0'
+  - '@deepseek-ai/cordis-plugin-loader@1.2.0'
+  - '@deepseek-ai/cordis@4.2.0'
   - '@deepseek-ai/cosmokit@1.8.5'
-  - '@deepseek-ai/dsh-agent@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-app-boot@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-atomic-write@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-brand@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-config-editor@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-home-paths@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-invariants@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-launch-environment@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-llm@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-package-manifest@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-ptc-runtime@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-sandbox-policy@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-sandbox@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-scope@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-session-projection@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-session@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-settings@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-system-prompt@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-timeout@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-tools@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-typert-protocol@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-user-approval@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-util-crypto@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-util-values@0.2.1-rc.2'
-  - '@deepseek-ai/schemastery@3.18.4'
-  - '@deepseek-ai/dsh-fs@0.2.1-rc.2'
-  - '@deepseek-ai/dsh-working-directory@0.2.1-rc.2'
+  - '@deepseek-ai/dsh-agent@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-app-boot@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-atomic-write@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-brand@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-config-editor@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-home-paths@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-invariants@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-launch-environment@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-llm@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-package-manifest@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-ptc-runtime@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-sandbox-policy@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-sandbox@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-scope@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-session-projection@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-session@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-settings@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-system-prompt@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-timeout@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-tools@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-typert-protocol@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-user-approval@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-util-crypto@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-util-values@0.3.0-rc.1'
+  - '@deepseek-ai/schemastery@3.20.0'
+  - '@deepseek-ai/dsh-fs@0.3.0-rc.1'
+  - '@deepseek-ai/dsh-working-directory@0.3.0-rc.1'
 
-# Dev/test cohort pinned to the target host: dsh 0.2.1-rc.2 vendors every
-# @deepseek-ai/dsh-* package at 0.2.1-rc.2 with cordis 4.0.4 and schemastery 3.18.4
-# (verified against the registry manifests).
+# Dev/test cohort pinned to the target host: dsh 0.3.0-rc.1 vendors every
+# @deepseek-ai/dsh-* package at 0.3.0-rc.1 with cordis 4.2.0 and schemastery
+# 3.20.0 (verified against the desktop installation and the registry manifests).
 #
-# 0.2.0 notes (DSH-0.2.0-RC1-01):
-#   * peer ranges must admit the 0.2 prerelease tuple explicitly — `^0.2.0` refuses
-#     `0.2.1-rc.2` (semver: 0.2.1-rc.2 < 0.2.0). Published peers use
-#     `>=0.1.5-rc.1 <0.2.0-0 || ^0.2.0-rc.1`.
-#   * `@deepseek-ai/dsh-code-runtime` stops at 0.1.5-rc.3; the 0.2 family renames it
-#     to `@deepseek-ai/dsh-ptc-runtime` (dsh-tools peers on ptc-runtime).
-#   * dsh-tools/dsh-settings pull their siblings as auto-installed peers, which pnpm
-#     otherwise resolves across cohorts, so the whole family is nailed down here.
+# 0.3.0 notes (DSH-0.3.0-RC1-01):
+#   * dsh-tools drops `resolve()` / `setExecutor()` / `schemas()`; per-scope tool
+#     visibility is now `getAll(scope)` over a root registry (`setRoot`) plus
+#     `restrict()` on an agent scope. helm-d filters `getAll` for the bootstrap
+#     catalog and enumerates with `getAll` for the workbench.
+#   * the prompt-assembly waterfall carries no tools; the assembly context keeps
+#     `agent` beside `session`, so the existing session-log seam still applies.
+#   * `@deepseek-ai/dsh-session` remains a library and `dsh-session-store` mounts
+#     `ctx.sessions`; helm-d reads `agent.session.snapshotEvents()` either way.
 overrides:
-  "@deepseek-ai/cordis": 4.0.4
-  "@deepseek-ai/cordis-plugin-group": 1.0.5
-  "@deepseek-ai/cordis-plugin-include": 1.0.10
-  "@deepseek-ai/schemastery": 3.18.4
-  "@deepseek-ai/dsh-agent": 0.2.1-rc.2
-  "@deepseek-ai/dsh-attachment": 0.2.1-rc.2
-  "@deepseek-ai/dsh-brand": 0.2.1-rc.2
-  "@deepseek-ai/dsh-ptc-runtime": 0.2.1-rc.2
-  "@deepseek-ai/dsh-sandbox": 0.2.1-rc.2
-  "@deepseek-ai/dsh-sandbox-policy": 0.2.1-rc.2
-  "@deepseek-ai/dsh-invariants": 0.2.1-rc.2
-  "@deepseek-ai/dsh-llm": 0.2.1-rc.2
-  "@deepseek-ai/dsh-scope": 0.2.1-rc.2
-  "@deepseek-ai/dsh-session": 0.2.1-rc.2
-  "@deepseek-ai/dsh-session-projection": 0.2.1-rc.2
-  "@deepseek-ai/dsh-settings": 0.2.1-rc.2
-  "@deepseek-ai/dsh-system-prompt": 0.2.1-rc.2
-  "@deepseek-ai/dsh-timeout": 0.2.1-rc.2
-  "@deepseek-ai/dsh-tools": 0.2.1-rc.2
-  "@deepseek-ai/dsh-typert-protocol": 0.2.1-rc.2
-  "@deepseek-ai/dsh-user-approval": 0.2.1-rc.2
-  "@deepseek-ai/dsh-util-values": 0.2.1-rc.2
+  "@deepseek-ai/cordis": 4.2.0
+  "@deepseek-ai/cordis-plugin-group": 1.2.0
+  "@deepseek-ai/cordis-plugin-include": 1.2.0
+  "@deepseek-ai/schemastery": 3.20.0
+  "@deepseek-ai/dsh-agent": 0.3.0-rc.1
+  "@deepseek-ai/dsh-attachment": 0.3.0-rc.1
+  "@deepseek-ai/dsh-brand": 0.3.0-rc.1
+  "@deepseek-ai/dsh-ptc-runtime": 0.3.0-rc.1
+  "@deepseek-ai/dsh-sandbox": 0.3.0-rc.1
+  "@deepseek-ai/dsh-sandbox-policy": 0.3.0-rc.1
+  "@deepseek-ai/dsh-invariants": 0.3.0-rc.1
+  "@deepseek-ai/dsh-llm": 0.3.0-rc.1
+  "@deepseek-ai/dsh-scope": 0.3.0-rc.1
+  "@deepseek-ai/dsh-session": 0.3.0-rc.1
+  "@deepseek-ai/dsh-session-projection": 0.3.0-rc.1
+  "@deepseek-ai/dsh-settings": 0.3.0-rc.1
+  "@deepseek-ai/dsh-system-prompt": 0.3.0-rc.1
+  "@deepseek-ai/dsh-timeout": 0.3.0-rc.1
+  "@deepseek-ai/dsh-tools": 0.3.0-rc.1
+  "@deepseek-ai/dsh-typert-protocol": 0.3.0-rc.1
+  "@deepseek-ai/dsh-user-approval": 0.3.0-rc.1
+  "@deepseek-ai/dsh-util-values": 0.3.0-rc.1

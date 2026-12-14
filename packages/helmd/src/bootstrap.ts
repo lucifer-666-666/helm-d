@@ -31,12 +31,36 @@ interface Resolver {
 type SelectionFilter = (context: { agent: AgentLike }, selection: ToolSelection) => ToolSelection
 const resolvers = new WeakMap<Resolver, { original: Resolver['resolve']; wrapped: Resolver['resolve']; filters: Set<SelectionFilter> }>()
 
+/** One visible entry of the host catalog; only the name is needed here. */
+interface CatalogEntry { name?: string }
+
+/**
+ * dsh >= 0.2.3-alpha.3 dropped `tools.resolve()`: a model step captures its
+ * declarations from `tools.getAll(agent)` instead. The catalog filter therefore
+ * wraps `getAll` — the same moment the old resolver filter ran — and narrows the
+ * returned entries for an unpromoted owner. Scope arguments that are not one of
+ * this plugin's agents (a preset scope, the unscoped view) pass through.
+ */
+interface CatalogService {
+  getAll(scope?: unknown): readonly CatalogEntry[]
+}
+type CatalogFilter = (scope: unknown, entries: readonly CatalogEntry[]) => readonly CatalogEntry[]
+const catalogs = new WeakMap<
+  CatalogService,
+  { original: CatalogService['getAll']; wrapped: CatalogService['getAll']; filters: Set<CatalogFilter> }
+>()
+
+/** Normalize a traced Cordis facade to the shared service instance. */
+function shared<T extends object>(target: T): T {
+  return (target as T & { [key: symbol]: T })[Symbol.for('cordis.original')] ?? target
+}
+
 /** One shared wrapper with removable listeners avoids stacking stale wrappers as
  * agent-scoped plugin instances are loaded and disposed in different orders. */
 function filterResolvedTools(target: Resolver, filter: SelectionFilter): () => void {
   // Cordis exposes a new traced facade at each use site. Mutating the facade
   // writes to its shadow, so normalize to the shared service before wrapping.
-  target = (target as Resolver & { [key: symbol]: Resolver })[Symbol.for('cordis.original')] ?? target
+  target = shared(target)
   let entry = resolvers.get(target)
   if (!entry) {
     const original = target.resolve
@@ -57,6 +81,33 @@ function filterResolvedTools(target: Resolver, filter: SelectionFilter): () => v
     if (registration.filters.size === 0 && target.resolve === registration.wrapped) {
       target.resolve = registration.original
       resolvers.delete(target)
+    }
+  }
+}
+
+/** One shared `getAll` wrapper with removable filters, for hosts past `resolve()`. */
+function filterCatalogTools(target: CatalogService, filter: CatalogFilter): () => void {
+  target = shared(target)
+  let entry = catalogs.get(target)
+  if (!entry) {
+    const original = target.getAll
+    const filters = new Set<CatalogFilter>()
+    const wrapped: CatalogService['getAll'] = function (this: CatalogService, scope?: unknown) {
+      let entries = original.call(this, scope)
+      for (const apply of filters) entries = apply(scope, entries)
+      return entries
+    }
+    entry = { original, wrapped, filters }
+    catalogs.set(target, entry)
+    target.getAll = wrapped
+  }
+  entry.filters.add(filter)
+  const registration = entry
+  return () => {
+    registration.filters.delete(filter)
+    if (registration.filters.size === 0 && target.getAll === registration.wrapped) {
+      target.getAll = registration.original
+      catalogs.delete(target)
     }
   }
 }
@@ -141,7 +192,7 @@ export function applyBootstrapFilter(ctx: Context, config: BootstrapConfig = {})
 
   const ownedAgents = new WeakSet<AgentLike>()
   const host = ctx as unknown as {
-    tools?: Resolver
+    tools?: Resolver & Partial<CatalogService>
     on(name: string, callback: (payload: { agent?: AgentLike }) => void): void
   }
   host.on('agent/created', ({ agent }) => { if (agent) ownedAgents.add(agent) })
@@ -156,6 +207,23 @@ export function applyBootstrapFilter(ctx: Context, config: BootstrapConfig = {})
         ...selection,
         view: (scope: unknown) => new Map([...selection.view(scope)].filter(([name]) => allowed.has(name))),
       })
+    })
+    host.on('dispose', cleanup)
+  } else if (typeof resolver?.getAll === 'function') {
+    const service = resolver as CatalogService
+    const cleanup = filterCatalogTools(service, (scope, entries) => {
+      const agent = scope as AgentLike | undefined
+      // Preset/unscoped views are not this plugin's agent; leave them alone.
+      if (agent === null || agent === undefined || !ownedAgents.has(agent) || isPromoted(agent)) return entries
+      try {
+        const selected = applyBootstrap({ tools: entries.map((entry) => ({ name: String(entry?.name ?? '') })) })
+        const allowed = new Set(selected.tools?.map((tool) => tool.name))
+        return entries.filter((entry) => allowed.has(String(entry?.name ?? '')))
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        warnCatalogGuard(`${name}: catalog filter failed, exposing the full catalog: ${message}`)
+        return entries
+      }
     })
     host.on('dispose', cleanup)
   }

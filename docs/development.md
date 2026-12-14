@@ -11,7 +11,7 @@
 | pnpm | `11.7.0`（`package.json#packageManager`） |
 | 宿主 | dsh 已安装才能跑全部 `test:checks` |
 
-当前兼容样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5` 及 `0.2.3-alpha.1/.2`；后两版的宿主依赖、preset 与 UI token 来自已发布 npm 包。alpha.2 的宿主要求 Node `^24.22.3 || >=26.13.1`（高于本项目的 Node 编译下限）；本轮验证环境为 Node 26.13.1 / pnpm 11.7.0 / dsh 0.2.3-alpha.2。开发依赖仍由 `pnpm-workspace.yaml` 固定在 0.2.1-rc.2。v0.7.1 发布包延续 0.2.2-rc.5 的固定 standard fixture 基线，其他宿主安装时依赖指纹校验和自愈重新生成。
+当前兼容样本覆盖 dsh `0.2.0-rc.1`–`0.2.2-rc.5`、`0.2.3-alpha.1/.2` 与 `0.3.0-rc.1`；这些版本的宿主依赖、preset 与 UI token 来自已发布 npm 包（0.3.0-rc.1 的 standard/token fixture 另从本机 DSH NEXT 桌面归档核验）。0.2.3-alpha.2 起宿主要求 Node `^24.22.3 || >=26.13.1`（高于本项目的 Node 编译下限）。开发依赖由 `pnpm-workspace.yaml` 固定在 0.3.0-rc.1（cordis 4.2.0 / schemastery 3.20.0），编译期必须跟到 `tools.getAll` 的新 API。发布包快照重新生成为 0.3.0-rc.1 的 standard 基线，其他宿主安装时依赖指纹校验和自愈重新生成。
 
 ```bash
 corepack enable
@@ -46,10 +46,10 @@ pnpm test:checks
 ## 宿主运行时契约
 
 - 动态 section 必须通过 `literalSection()` 提供 `name`、有限数值 `order`、`text` 和 `interpolate: false`。关闭或撤回时传空文本；直接省略会使新版宿主继续保留旧指令。用户文本和参考正文不能作为宿主模板求值。
-- 新版宿主的 assembly waterfall 不再携带工具；首轮筛选改在 `tools.resolve` 的会话工具选择上生效。Cordis facade 需经 `cordis.original` 归一，按原始服务共享包装；卸载必须移除自己的筛选并在最后一个实例退出时恢复方法。旧版保留 assembly 工具路径。
+- 新版宿主的 assembly waterfall 不再携带工具；首轮筛选按宿主代际分两条路径：`tools.resolve` 存在时（≤0.2.3-alpha.2）包在会话工具选择上，0.2.3-alpha.3 起 `resolve()` 被移除，改包 `tools.getAll(scope)`（`ToolStep.capture` 与声明投影都在这里读取）。Cordis facade 需经 `cordis.original` 归一，按原始服务共享包装；卸载必须移除自己的筛选并在最后一个实例退出时恢复方法。旧版保留 assembly 工具路径。
 - 首轮输入从已消费 inbox 消息或旧版 `user/message` 提取，排除 runtime-context 与取消输入；不能以日志末尾事件名判断用户是否发起任务。
-- `node scripts/checks/host-prompt-contract.check.mjs` 在已安装新版宿主上验证真实组装、字面插值、接纳更新、会话追加与工具选择；无宿主或不具备新版 API 时明确 SKIP。检查集共 43 项，不能把 SKIP 当作宿主验证通过。
-- v0.7.1 发布验证：隔离 `DSH_HOME` 中通过 `dsh plugin --profile web add <本地 tgz>` 安装，`dsh web --no-open --port 19371` 冷启动；临时诊断插件挂载 helmd 会话并实际执行 `route_task` / `read_reference`，检查首轮 4 工具与动态 assembly；携带该隔离实例自己的浏览器凭据访问 `/api/helmd/health`，结果 HTTP 200 / OK。不复用或输出操作者凭据，不触发模型请求。
+- `node scripts/checks/host-prompt-contract.check.mjs` 在带 `tools.resolve()` 的宿主上验证真实组装、字面插值、接纳更新、会话追加与旧式工具选择；`host-tools-catalog.check.mjs` 在 0.3 宿主上用真实 `ToolsService` + `NativeToolRegistry` + `ToolStep.capture` 验证首轮 `getAll` 筛选、promotion、子代理满目录与多挂载卸载。两者按宿主代际互斥 SKIP 并指名替代项；检查集共 46 项，不能把 SKIP 当作宿主验证通过。
+- 本轮 0.3.0-rc.1 验证：用已发布的 `@deepseek-ai/dsh-tools@0.3.0-rc.1` / `dsh-system-prompt` / `cordis@4.2.0` 真实服务跑通 `46 PASS`；用 `DSH_DESKTOP_APP_ASAR` 指向本机 `DSH NEXT/resources/app.asar` 时 `gen-preset --check` 与 `evaluateHealth()` 均为 OK（指纹 `c218f397bd59`）。未做真实 GUI 冷启动与模型调用；Electron 自愈子进程的 `ELECTRON_RUN_AS_NODE` 分支只做了代码路径核对。
 
 保护分流的历史纯函数仍在 `packages/helmd/src/protection-route.ts`，但 `protection_route` 已不注册。逆向决策读取 `native/protection-detection-methodology.md` 与 `native/packer-handling.md`，专业工具在外部执行；Case 中的 E-id 只证明已保存资料，不替代理解验证。
 

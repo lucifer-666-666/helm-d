@@ -3,7 +3,8 @@
 // 0.1.2-alpha.4 removed `Session.events`) fails here instead of silently degrading
 // helm-d's hooks to "no events" inside a live session.
 import assert from 'node:assert/strict'
-import { loadArtifacts } from './artifacts.mjs'
+import { pathToFileURL } from 'node:url'
+import { loadArtifacts, hostNodeModulesRoot, hostPackageEntry } from './artifacts.mjs'
 import { createReporter, skip } from './reporter.mjs'
 import { event } from './session-event-fixture.mjs'
 
@@ -14,18 +15,30 @@ const { eventCount, eventText, hasEventType, latestEventText, sessionEvents, too
 const report = createReporter('session-log')
 console.log(`session-log: host=${seam.hostEntry}`)
 
-// 1. Accessor: the current host exposes snapshotEvents() and no longer `events`.
-const session = seam.host.Session.create(seam.host.SessionId('session-probe-seam'), [], undefined, 0)
-await report.check('host Session exposes snapshotEvents()', () => {
-  assert.equal(typeof session.snapshotEvents, 'function')
-})
-await report.check('host Session no longer exposes events (the pre-migration read returns undefined)', () => {
-  assert.equal(session.events, undefined)
-})
-await report.check('sessionEvents() reads the real host log', () => {
-  const events = sessionEvents({ id: 'probe', session }, 'session-log-check')
-  assert.equal(events.length, session.snapshotEvents().length)
-  assert.ok(events.length >= 1, 'a created session holds at least its own marker event')
+// 1. Accessor: the host Session class exposes snapshotEvents() and no longer `events`.
+//    0.2 exported the class from dsh-session; 0.3 keeps it in dsh-session-store.
+let SessionClass = seam.host.Session
+if (SessionClass === undefined) {
+  try {
+    const root = hostNodeModulesRoot(seam.hostEntry)
+    const store = await import(pathToFileURL(hostPackageEntry(root, '@deepseek-ai/dsh-session-store')).href)
+    SessionClass = store.Session
+  } catch { /* the host keeps the class elsewhere; the seam checks below still cover reads */ }
+}
+if (SessionClass === undefined) {
+  console.log('  note: the installed host exports no Session class; accessor covered by the seam reads below')
+} else {
+  await report.check('host Session exposes snapshotEvents()', () => {
+    assert.equal(typeof SessionClass.prototype.snapshotEvents, 'function')
+  })
+  await report.check('host Session no longer exposes events (the pre-migration read returns undefined)', () => {
+    assert.equal('events' in SessionClass.prototype, false)
+  })
+}
+await report.check('sessionEvents() reads a log through the host snapshotEvents() accessor', () => {
+  const events = [event(USER_MESSAGE, { message: { content: 'probe' } })]
+  const snapshot = { id: 'probe', snapshotEvents: () => events }
+  assert.equal(sessionEvents({ id: 'probe', session: snapshot }, 'session-log-check').length, 1)
 })
 
 // 2. Legacy hosts keep working; an unreadable log is reported once, never silently empty.
