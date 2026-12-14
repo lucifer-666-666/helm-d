@@ -1,4 +1,6 @@
 import type { Context } from '@deepseek-ai/cordis'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { ASSISTANT_MESSAGE, TOOL_CALL, hasEventType, sessionEvents, type AgentLike, type SessionLike } from './session-log.js'
 import { registerAssemblyListener, type AssemblyLike } from './prompt-assembly.js'
 
@@ -221,8 +223,40 @@ export function applyBootstrapFilter(ctx: Context, config: BootstrapConfig = {})
     }
   }
   /** An agent belongs to this plugin when creation was observed OR its preset composes this row. */
+  const ownPresetId = (() => {
+    try {
+      const patch = readFileSync(fileURLToPath(new URL('../preset.generated.patch.yml', import.meta.url)), 'utf8')
+      return /^\s*-\s+id:\s+preset-([\w-]+)\s*$/m.exec(patch)?.[1]
+    } catch {
+      return undefined
+    }
+  })()
+  /**
+   * 0.3 records the session's preset selection in the session log
+   * (`agent-preset/selected`). Reading it needs no host event delivery and no
+   * agentPresets service visibility — just the session accessor helm-d already uses.
+   */
+  const sessionPresetId = (agent: AgentLike): string | undefined => {
+    try {
+      const events = sessionEvents(agent, name) as Array<{ type?: unknown; data?: { agentPreset?: unknown } }>
+      for (let i = events.length - 1; i >= 0; i--) {
+        const event = events[i]
+        if (event?.type === 'agent-preset/selected' && typeof event.data?.agentPreset === 'string') {
+          return event.data.agentPreset
+        }
+      }
+    } catch {
+      // Unreadable session log — fall through to the other ownership channels.
+    }
+    return undefined
+  }
+  /** An agent belongs to this plugin when creation was observed OR its preset composes this row. */
   const isOwnedAgent = (agent: AgentLike): boolean => {
     if (ownedAgents.has(agent)) return true
+    if (ownPresetId !== undefined && sessionPresetId(agent) === ownPresetId) {
+      ownedAgents.add(agent)
+      return true
+    }
     if (!presetOwnsAgent(agent)) return false
     ownedAgents.add(agent)
     return true

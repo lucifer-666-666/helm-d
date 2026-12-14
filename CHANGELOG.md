@@ -11,6 +11,12 @@
 
 ## [Unreleased]
 
+## [0.8.3] — 2026-12-14（fix：0.3 首轮工具筛选按会话预设判定）
+
+### 修复
+
+- 0.8.2 的 `agentPresets.inspectCompositions` 判定在实机仍未生效（helmd 会话首条 `request/header` 仍 479 个工具）：插件 ctx 处于预设域内，属主仍判为否。改为直接读取会话日志的 `agent-preset/selected` 事件，与本包 `preset.generated.patch.yml` 中 `preset-<id>` 的 id 比对（同步，复用已有 session accessor，不依赖事件投递或 `agentPresets` 服务可见性）；保留 composition 判定作为回退通道，promotion 逻辑不变。新增回归用例覆盖“仅会话预设事件、无 `agent/created`”。
+
 ## [0.8.2] — 2026-12-14（fix：0.3 首轮工具筛选属主判定）
 
 ### 修复

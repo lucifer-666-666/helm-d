@@ -123,6 +123,16 @@ await report.check('a preset-composed agent is owned without an agent/created ev
   assert.deepEqual(namesOf(g.tools.getAll(foreign)), [...NAMES].sort())
 })
 
+await report.check('a session whose selected preset is helmd is owned without events', () => {
+  const g = harness()
+  const selection = (id) => [{ type: 'agent-preset/selected', data: { agentPreset: id } }]
+  const composed = agentFor('selected-helmd', selection('helmd'))
+  const foreign = agentFor('selected-standard', selection('standard'))
+  g.makeMount().mount()
+  assert.deepEqual(namesOf(g.tools.getAll(composed)), [...BOOTSTRAP].sort())
+  assert.deepEqual(namesOf(g.tools.getAll(foreign)), [...NAMES].sort())
+})
+
 await report.check('a model step captures the narrowed declarations through the real assembly', async () => {
   const step = ToolStep.capture(h.tools, owner)
   const assembled = await h.prompt.assemble({ scope: owner, agent: owner, toolStep: step })
