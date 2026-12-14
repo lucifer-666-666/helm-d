@@ -64,6 +64,17 @@ function harness() {
     const handlers = new Map()
     const host = {
       tools: ctx.tools,
+      // 0.3 routes agent-scoped events past preset plugin listeners; ownership is
+      // read from the live composition instead. The stub mirrors the shape the
+      // real registry's inspectCompositions returns for one agent revision.
+      get(name) {
+        if (name !== 'agentPresets') return undefined
+        return {
+          inspectCompositions(agentCtx) {
+            return [{ id: 'helmd', modules: (agentCtx?.modules ?? []).map(moduleName => ({ moduleName })) }]
+          },
+        }
+      },
       on(event, callback) {
         const list = handlers.get(event) ?? []
         list.push(callback)
@@ -83,7 +94,11 @@ function harness() {
 }
 
 const namesOf = (tools) => tools.map((tool) => tool.name).sort()
-const agentFor = (id, events) => ({ id, session: { id, header: {}, snapshotEvents: () => events } })
+const agentFor = (id, events, modules) => ({
+  id,
+  session: { id, header: {}, snapshotEvents: () => events },
+  ...(modules === undefined ? {} : { ctx: { modules } }),
+})
 
 const h = harness()
 const events = []
@@ -95,6 +110,17 @@ main.fire('agent/created', { agent: owner })
 
 await report.check('an unpromoted owner sees only the bootstrap catalog', () => {
   assert.deepEqual(namesOf(h.tools.getAll(owner)), [...BOOTSTRAP].sort())
+})
+
+await report.check('a preset-composed agent is owned without an agent/created event', () => {
+  const g = harness()
+  const composed = agentFor('no-created-event', [], ['@deepseek-ai/dsh-agent-preset', '@adwmc/helm-d/agent'])
+  const foreign = agentFor('other-preset', [], ['@deepseek-ai/dsh-agent-preset'])
+  g.makeMount().mount()
+  // No agent/created is fired: dsh 0.3 delivers that event only along the
+  // agent's own scope chain, which a preset plugin listener never receives.
+  assert.deepEqual(namesOf(g.tools.getAll(composed)), [...BOOTSTRAP].sort())
+  assert.deepEqual(namesOf(g.tools.getAll(foreign)), [...NAMES].sort())
 })
 
 await report.check('a model step captures the narrowed declarations through the real assembly', async () => {

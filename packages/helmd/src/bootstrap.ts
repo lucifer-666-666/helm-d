@@ -191,6 +191,42 @@ export function applyBootstrapFilter(ctx: Context, config: BootstrapConfig = {})
   }
 
   const ownedAgents = new WeakSet<AgentLike>()
+  /**
+   * dsh 0.3 routes Cordis events by scope: a preset plugin's `ctx.on('agent/created')`
+   * never receives the event (only the agent's own scope chain and untagged root
+   * listeners do). Ownership is therefore also read from the live preset
+   * composition: the agent's retained revision names the module rows it mounts.
+   */
+  const presetOwnsAgent = (agent: AgentLike): boolean => {
+    try {
+      const ctxHost = ctx as unknown as {
+        get?: (name: string) => unknown
+        agentPresets?: unknown
+      }
+      const presets = (ctxHost.get?.('agentPresets') ?? ctxHost.agentPresets) as
+        | { inspectCompositions?: (ctx: unknown) => readonly { modules?: readonly { moduleName?: string }[] }[] }
+        | undefined
+      if (presets === undefined || typeof presets.inspectCompositions !== 'function') return false
+      const agentCtx = (agent as unknown as { ctx?: unknown }).ctx
+      if (agentCtx === undefined) return false
+      for (const inspection of presets.inspectCompositions(agentCtx) ?? []) {
+        for (const module of inspection.modules ?? []) {
+          const name = module?.moduleName
+          if (name === '@adwmc/helm-d' || name === '@adwmc/helm-d/agent') return true
+        }
+      }
+      return false
+    } catch {
+      return false
+    }
+  }
+  /** An agent belongs to this plugin when creation was observed OR its preset composes this row. */
+  const isOwnedAgent = (agent: AgentLike): boolean => {
+    if (ownedAgents.has(agent)) return true
+    if (!presetOwnsAgent(agent)) return false
+    ownedAgents.add(agent)
+    return true
+  }
   const host = ctx as unknown as {
     tools?: Resolver & Partial<CatalogService>
     on(name: string, callback: (payload: { agent?: AgentLike }) => void): void
@@ -214,7 +250,7 @@ export function applyBootstrapFilter(ctx: Context, config: BootstrapConfig = {})
     const cleanup = filterCatalogTools(service, (scope, entries) => {
       const agent = scope as AgentLike | undefined
       // Preset/unscoped views are not this plugin's agent; leave them alone.
-      if (agent === null || agent === undefined || !ownedAgents.has(agent) || isPromoted(agent)) return entries
+      if (agent === null || agent === undefined || !isOwnedAgent(agent) || isPromoted(agent)) return entries
       try {
         const selected = applyBootstrap({ tools: entries.map((entry) => ({ name: String(entry?.name ?? '') })) })
         const allowed = new Set(selected.tools?.map((tool) => tool.name))
@@ -235,7 +271,12 @@ export function applyBootstrapFilter(ctx: Context, config: BootstrapConfig = {})
     // Downstream errors propagate untouched; only this filter's own logic is guarded.
     after(assembled, context) {
       try {
-        if (isPromoted(context.agent) || !Array.isArray(assembled.tools)) return assembled
+        if (
+          context.agent === undefined
+          || !isOwnedAgent(context.agent)
+          || isPromoted(context.agent)
+          || !Array.isArray(assembled.tools)
+        ) return assembled
         return applyBootstrap(assembled)
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)

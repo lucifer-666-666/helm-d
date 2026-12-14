@@ -11,6 +11,13 @@
 
 ## [Unreleased]
 
+## [0.8.2] — 2026-12-14（fix：0.3 首轮工具筛选属主判定）
+
+### 修复
+
+- **0.3 宿主首轮工具筛选失效**：Cordis 4.2 的事件按 scope 过滤，挂在预设 scope 下层的插件收不到 agent 作用域事件（`agent/created` / `system-prompt/assemble`），`ownedAgents` 始终为空，`tools.getAll` 包装放行全部工具（实测 helmd 会话首条 `request/header` 431 个工具，期望 4 个：`pwsh` / `read` / `route_task` / `read_reference`）。属主判定改为双通道：`agent/created` 事件（旧宿主）或 `agentPresets.inspectCompositions(agent.ctx)` 的 `modules[].moduleName` 含 `@adwmc/helm-d/agent`（0.3，同步、不依赖事件）；promotion 仍按 session 事件扫描。assembly `after` 路径同样加属主守卫。
+- 新增回归用例：`host-tools-catalog` 断言“未触发 `agent/created` 时按预设组合收窄，非本预设 agent 保持全量”。
+
 ## [0.8.1] — 2026-12-14（fix：Electron 宿主归档读取）
 
 ### 修复
