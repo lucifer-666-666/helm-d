@@ -26,8 +26,30 @@
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+/**
+ * Read raw archive bytes even inside an Electron host.
+ *
+ * Electron patches `node:fs` so that `readFileSync('…/app.asar')` is treated as
+ * a path INSIDE the archive and fails with `ENOENT … not found in …app.asar`.
+ * `original-fs` is the unpatched binding, available in Electron main/utility and
+ * under `ELECTRON_RUN_AS_NODE`; plain Node has no such module and keeps `node:fs`.
+ */
+const originalFs = (() => {
+  try {
+    return createRequire(import.meta.url)('original-fs') as { readFileSync?: typeof readFileSync } | undefined
+  } catch {
+    return undefined
+  }
+})()
+
+function readArchiveBytes(archive: string): Buffer {
+  const read = originalFs?.readFileSync ?? readFileSync
+  return read(archive) as Buffer
+}
 import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { registerHelmdApi } from './api-routes.js'
@@ -121,7 +143,7 @@ const DESKTOP_ASAR_ENTRIES = [
  */
 export function readAsarEntry(archive: string, entry: string): string | null {
   let buf: Buffer
-  try { buf = readFileSync(archive) } catch { return null }
+  try { buf = readArchiveBytes(archive) } catch { return null }
   const jsonStart = buf.indexOf('{"files"')
   if (jsonStart < 0) return null
   // Brace-match the map: it is one JSON object and may contain braces in strings.

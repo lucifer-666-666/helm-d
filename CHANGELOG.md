@@ -11,6 +11,13 @@
 
 ## [Unreleased]
 
+## [0.8.1] — 2026-12-14（fix：Electron 宿主归档读取）
+
+### 修复
+
+- **桌面宿主把预设自愈成旧版**：`readAsarEntry` 用 Electron 补丁后的 `node:fs` 读 `resources/app.asar` 会得到 `ENOENT … not found in …app.asar`（归档被当成目录），定位回退到 npm 全局的旧 dsh 标准，自愈写出 0.2.x 预设（含 0.3 已移除的 `tool-office` 行），宿主报 `agent preset helmd: tool-office … never started`，表现为插件未加载。`health.ts` 与 `gen-preset.mjs` 改为优先用 `original-fs` 读取归档原始字节（普通 Node 自动回退 `node:fs`）。
+- 验证：在 `DSH NEXT.exe` 的 Electron-as-node 运行时下，`gen-preset` 的 source of truth 变为 `resources/app.asar!node_modules/@deepseek-ai/dsh-web-app/presets/standard.patch.yml`（指纹 `c218f397bd59`，无 `tool-office`）；`evaluateHealth()` 返回 `OK` / 指纹一致 / `autoHeal: off`。
+
 ## [0.8.0] — 2026-12-14（适配 DSH 0.3.0-rc.1）
 
 ### 适配 DSH 0.3.0-rc.1

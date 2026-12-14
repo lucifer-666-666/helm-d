@@ -40,8 +40,24 @@
 import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execSync } from 'node:child_process'
+import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+
+/**
+ * Electron patches `node:fs` so `readFileSync('…/app.asar')` is treated as a
+ * path INSIDE the archive (`ENOENT … not found in …app.asar`). Read archive
+ * bytes through `original-fs` when the host is Electron (main, utility, or
+ * ELECTRON_RUN_AS_NODE); plain Node has no such module and keeps `node:fs`.
+ */
+const originalFs = (() => {
+  try { return createRequire(import.meta.url)('original-fs') } catch { return undefined }
+})()
+
+function readArchiveBytes(archive) {
+  const read = originalFs?.readFileSync ?? readFileSync
+  return read(archive)
+}
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(scriptDir, '..')
@@ -121,7 +137,7 @@ const DESKTOP_ASAR_ENTRIES = [
  */
 export function readAsarEntry(archive, entry) {
   let buf
-  try { buf = readFileSync(archive) } catch { return null }
+  try { buf = readArchiveBytes(archive) } catch { return null }
   const jsonStart = buf.indexOf('{"files"')
   if (jsonStart < 0) return null
   // Brace-match the map: it is one JSON object and may contain braces in strings.
